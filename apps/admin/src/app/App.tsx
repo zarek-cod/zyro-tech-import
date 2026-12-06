@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowRight, Bell, Boxes, Brandmark, Button, ChevronDown, ClipboardList, Command, Feedback, History, LayoutDashboard, LoadingTiles, LogOut, Menu, MessageCircle, Overlay, PanelLeftClose, Search, Settings2, ShieldCheck, Tags, ThemeToggle, api, ApiError, messageOf } from '@zyro/ui';
+import { ArrowRight, Bell, Boxes, Brandmark, Button, CalendarDays, ChevronDown, CircleHelp, ClipboardList, Command, Feedback, Gift, History, LayoutDashboard, LoadingTiles, LogOut, Menu, MessageCircle, Overlay, PanelLeftClose, Search, Settings2, ShieldCheck, Snowflake, Tags, ThemeToggle, Ticket, Zap, api, ApiError, messageOf } from '@zyro/ui';
 import { AccessLayout, Login, Security, type Profile } from '../features/users/Auth';
 import { limaDate, topics, type CommerceProduct, type Page } from '@zyro/domain';
+import type { Offer } from '@zyro/campaigns';
+import '../features/marketing/marketing.css';
 const Audit = lazy(()=>import('../features/settings/Operations').then(module=>({default:module.Audit})));
 const Promotions = lazy(()=>import('../features/settings/Operations').then(module=>({default:module.Promotions})));
 const Requests = lazy(()=>import('../features/settings/Operations').then(module=>({default:module.Requests})));
@@ -9,11 +11,18 @@ const WhatsAppSettings = lazy(()=>import('../features/settings/Operations').then
 const Products = lazy(()=>import('../features/products/Products').then(module=>({default:module.Products})));
 const Dashboard = lazy(()=>import('../features/dashboard/Dashboard').then(module=>({default:module.Dashboard})));
 const ThemeStudio = lazy(()=>import('../features/appearance/ThemeStudio').then(module=>({default:module.ThemeStudio})));
+const CampaignStudio=lazy(()=>import('../features/promotions/CampaignStudio').then(module=>({default:module.CampaignStudio})));
+const OfferStudio=lazy(()=>import('../features/coupons/OfferStudio').then(module=>({default:module.OfferStudio})));
+const Calendar=lazy(()=>import('../features/marketing/Calendar').then(module=>({default:module.Calendar})));
+const marketingPaths:Record<string,Offer['kind']>={'/promociones':'discount','/cupones':'coupon','/combos':'bundle','/ofertas-relampago':'flash'};
 
 const security='/configuracion/mi-cuenta/seguridad';
 const groups=[
   {name:'General',items:[{path:'/',label:'Resumen',icon:LayoutDashboard,owner:false}]},
-  {name:'Comercio',items:[{path:'/productos',label:'Catálogo e inventario',icon:Boxes,owner:true},{path:'/promociones',label:'Promociones',icon:Tags,owner:true}]},
+  {name:'Comercio',items:[{path:'/productos',label:'Catálogo e inventario',icon:Boxes,owner:true}]},
+  {name:'Marketing',items:[{path:'/campanas',label:'Campaign Studio',icon:Snowflake,owner:true},{path:'/promociones',label:'Descuentos',icon:Tags,owner:true},
+    {path:'/cupones',label:'Coupon Studio',icon:Ticket,owner:true},{path:'/combos',label:'Combos',icon:Gift,owner:true},
+    {path:'/ofertas-relampago',label:'Ofertas relámpago',icon:Zap,owner:true},{path:'/calendario',label:'Calendario comercial',icon:CalendarDays,owner:true}]},
   {name:'Atención',items:[{path:'/solicitudes',label:'Solicitudes y pedidos',icon:ClipboardList,owner:false}]},
   {name:'Contenido',items:[{path:'/theme-studio',label:'Theme Studio',icon:Settings2,owner:true}]},
   {name:'Sistema',items:[{path:'/configuracion/whatsapp',label:'WhatsApp',icon:MessageCircle,owner:true},{path:'/auditoria',label:'Auditoría',icon:History,owner:true},
@@ -33,6 +42,8 @@ export function App() {
   const [notificationError,setNotificationError]=useState('');
   const [matches,setMatches]=useState<CommerceProduct[]>([]);
   const [setupNotice,setSetupNotice]=useState(false);
+  const [guide,setGuide]=useState(false);
+  const [guideStep,setGuideStep]=useState(0);
   const [demo,setDemo]=useState(false);
   async function load() {
     try {setProfile(await api<Profile>('/auth/session'));}
@@ -119,6 +130,7 @@ export function App() {
           <span>{group?.name}</span><span>/</span><strong>{active.label}</strong>{demo&&<small className="admin-chip">DEMO</small>}</div>
         <div className="admin-top-actions">
           <button type="button" className="admin-command" onClick={()=>setCommand(true)} aria-label="Buscar o ir a un módulo"><Search size={17}/><span>Buscar módulo</span><kbd><Command size={12}/> K</kbd></button>
+          <button className="zy-icon-button" aria-label="Guía de administración" onClick={()=>{setGuideStep(0);setGuide(true);}}><CircleHelp size={20}/></button>
           <button className="zy-icon-button" aria-label="Notificaciones" onClick={()=>setNotifications(true)}><Bell size={20}/></button>
           <ThemeToggle iconOnly/>
           <details className="admin-profile"><summary aria-label="Menú de perfil"><span className="admin-avatar">{profile.username[0].toUpperCase()}</span><ChevronDown size={15}/></summary>
@@ -134,12 +146,32 @@ export function App() {
         {error&&<Feedback kind="error">{error}</Feedback>}
         <Suspense fallback={<LoadingTiles count={3}/>}>{active.path==='/productos'?<Products key={url} create={search.has('crear')} initialId={search.get('editar')??undefined}/>:
           active.path==='/solicitudes'?<Requests initial={search.get('solicitud')??''}/>:
-          active.path==='/promociones'?<Promotions/>:active.path==='/configuracion/whatsapp'?<WhatsAppSettings/>:
+          path==='/cupones-anteriores'&&profile.role==='owner'?<Promotions/>:
+          active.path==='/campanas'?<CampaignStudio key={url} initial={search.get('editar')??''} navigate={navigate}/>:
+          active.path==='/calendario'?<Calendar navigate={navigate}/>:
+          marketingPaths[active.path]?<OfferStudio key={url} kind={marketingPaths[active.path]} create={search.has('crear')}
+            initial={search.get('editar')??''} campaignId={search.get('campana')??''} preset={search.get('producto')??''} starts={Number(search.get('inicio'))||null}/>:
+          active.path==='/configuracion/whatsapp'?<WhatsAppSettings/>:
           active.path==='/auditoria'?<Audit/>:active.path==='/theme-studio'?<ThemeStudio/>:
           active.path===security?<Security profile={profile} onProfile={setProfile}/>:<Dashboard owner={profile.role==='owner'} navigate={navigate}/>}</Suspense>
       </main>
     </div>
     <Overlay open={mobile} onClose={()=>setMobile(false)} title="Administración" placement="left"><div className="admin-mobile-nav">{nav}</div></Overlay>
+    <Overlay open={guide} onClose={()=>setGuide(false)} title="Recorrido de Business Studio">
+      {(() => {
+        const guideItems=profile.role==='owner'?[
+          ['Catálogo e inventario','Crea una ficha, añade fotos y registra las variantes. Desde el editor puedes ajustar precios y stock.','/productos?crear=1'],
+          ['Campañas y Navidad','Programa el inicio y el fin en hora de Lima. Previsualiza la nieve antes de publicar y vincula productos mediante ofertas.','/campanas'],
+          ['Cupones y promociones','Define productos elegibles, límites y vigencia. Simula el resultado antes de activar un cupón.','/cupones?crear=1'],
+          ['Solicitudes y pedidos','Abre la bandeja para revisar el estado del pedido o continuar una atención.','/solicitudes'],
+        ]:[['Solicitudes y pedidos','Abre la bandeja para revisar el estado del pedido o continuar una atención.','/solicitudes']];
+        const [title,copy,target]=guideItems[guideStep]??guideItems[0];
+        return <div className="admin-stack"><p>Paso {guideStep+1} de {guideItems.length}</p><h3>{title}</h3><p>{copy}</p><div className="admin-actions">
+          <Button variant="glow" disabled={guideStep===0} onClick={()=>setGuideStep(guideStep-1)}>Atrás</Button>
+          <Button variant="glow" disabled={guideStep===guideItems.length-1} onClick={()=>setGuideStep(guideStep+1)}>Siguiente</Button>
+          <Button onClick={()=>{setGuide(false);navigate(target);}}>Abrir módulo</Button></div></div>;
+      })()}
+    </Overlay>
     <Overlay open={command} onClose={()=>setCommand(false)} title="Ir a un módulo">
       <label className="zy-field">Buscar módulo o producto<input autoFocus type="search" value={query} onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{
         const result=available.find(item=>item.label.toLowerCase().includes(query.toLowerCase()));

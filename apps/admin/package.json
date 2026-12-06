@@ -9,6 +9,7 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@zyro/campaigns": "0.1.0",
     "@zyro/config": "0.1.0",
     "@zyro/ui": "0.1.0",
     "@zyro/domain": "0.1.0",

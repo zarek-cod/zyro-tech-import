@@ -270,3 +270,29 @@
   .service-hero{min-height:380px}.service-hero .shop-frame{padding-top:1.1rem}.service-hero>img{object-position:65% center}.service-hero:after{opacity:1}
   .repair-form .zy-stepper{justify-content:start}.repair-form .zy-stepper li{font-size:.68rem}
 }
+.product-purchase{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.7rem}
+.product-purchase .shop-action{min-width:0;min-height:41px;padding:.55rem .48rem;font-size:.73rem;line-height:1.22;justify-content:center;text-align:center}
+.product-purchase svg{flex:none}.product-purchase .primary:hover svg{transform:translate(.15rem,-.12rem)}
+.product-purchase .primary svg{transition:transform var(--duration)}.product-purchase .secondary:active{scale:.97}
+.checkout-cupon>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem;margin:.25rem 0}.checkout-cupon input{min-width:0}
+.checkout-code-list{display:flex;flex-wrap:wrap;gap:.4rem}.checkout-code-list .shop-action{padding:.3rem .5rem;min-height:34px;font-size:.77rem}
+.checkout-gain{display:flex;gap:.4rem;align-items:center;color:var(--success);font-size:.85rem}.checkout-gain svg{flex:none}
+.checkout-progress{display:grid;gap:.3rem;padding:.7rem;background:var(--surface-alt);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.82rem}
+.checkout-progress progress,.festival-flash progress{width:100%;accent-color:var(--brand-primary)}
+.festival-page{--festival-gold:#b9873c;--festival-overlay:#eff6ff;--festival-dark:#10243c}
+.festival-content{padding-block:clamp(1.5rem,4vw,4rem);scroll-margin-top:10rem}
+.festival-flash{display:grid;gap:.65rem;margin-bottom:2rem}.festival-flash article{display:grid;grid-template-columns:auto 1fr minmax(8rem,18rem);gap:.8rem;align-items:center;padding:clamp(.9rem,2vw,1.5rem);border-radius:var(--radius-card);border:1px solid var(--border);background:var(--surface-alt)}
+.festival-flash svg,.festival-bundle svg,.festival-coupons svg{color:var(--brand-primary)}.festival-flash article :is(h2,p){margin:0}.festival-flash article p{color:var(--muted);font-size:.82rem}.festival-flash article strong{font-size:.78rem}
+.flash-timer{font-variant-numeric:tabular-nums;font-weight:800;color:var(--text)}
+.festival-filters{display:flex;gap:.5rem;flex-wrap:wrap;margin:0 0 1rem}.festival-filters button{font-size:.84rem}
+.seasonal-card{border-color:color-mix(in srgb,var(--festival-gold) 35%,var(--border));transition:box-shadow var(--duration)}.seasonal-card:hover,.seasonal-card:focus-within{box-shadow:0 0 25px color-mix(in srgb,var(--festival-gold) 25%,transparent)}
+.festival-bundles,.festival-coupons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem}
+.festival-bundle,.festival-coupons article{overflow:hidden;border-radius:var(--radius-card);border:1px solid var(--border);background:var(--surface);box-shadow:var(--studio-depth)}
+.festival-bundle{display:grid;grid-template-columns:1fr 1fr;max-width:680px}.festival-bundle-art{display:grid;align-content:center;grid-template-columns:repeat(2,1fr);gap:.4rem;padding:1rem;background:var(--surface-alt)}
+.festival-bundle-art img{width:100%;height:auto;border-radius:var(--radius-sm)}.festival-bundle>div:last-child,.festival-coupons article{padding:1.2rem}
+.festival-bundle p{display:flex;gap:.4rem;align-items:center;color:var(--brand-primary);margin:0}.festival-bundle strong{display:block;font-size:1.4rem}.festival-bundle button{margin:.5rem 0 0}.festival-bundle ul{padding-left:1.3rem}
+.festival-coupons article{border-style:dashed}.festival-coupons h3{margin:.38rem 0}.festival-coupons p,.festival-terms p{color:var(--muted)}
+.festival-terms{margin:1.2rem 0;padding:1rem;border:1px solid var(--border);border-radius:var(--radius-md)}.festival-terms summary{cursor:pointer;font-weight:800}
+.festival-ended{padding:clamp(2rem,8vw,7rem) var(--gutter);text-align:center;background:radial-gradient(at top,color-mix(in srgb,var(--brand-primary) 14%,var(--surface)),var(--surface) 64%);border-bottom:1px solid var(--border)}
+.festival-ended h1{margin:.5rem auto;max-width:19ch}.festival-ended p{max-width:54ch;margin:1rem auto;color:var(--muted)}.festival-ended svg{color:var(--brand-primary)}.festival-ended>div{display:flex;justify-content:center;flex-wrap:wrap;gap:.5rem}
+@media(max-width:680px){.product-purchase{grid-template-columns:1fr}.festival-flash article{grid-template-columns:auto 1fr}.festival-flash article>div:last-child{grid-column:2}.festival-bundle{grid-template-columns:1fr}.festival-bundle-art img{width:min(100%,130px);justify-self:center}}

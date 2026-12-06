@@ -7,11 +7,15 @@ import { changed, session } from '../../auth/routes';
 import { images, multipart, serve } from '../../media/services/files';
 import { drain, enqueue } from '../../messaging/services';
 import { checkout } from '../services/checkout';
+import { codeSchema } from '@zyro/campaigns';
+import { holdMinutes } from '../services/reservations';
 
-const checkoutSchema = z.object({ items: cartItemsSchema, coupon: couponSchema });
+const couponsSchema=z.array(codeSchema).max(3).default([]);
+const checkoutSchema = z.object({ items: cartItemsSchema, coupon: couponSchema,coupons:couponsSchema });
 const submissionSchema = requestSchema.and(z.object({
-  items: cartItemsSchema.default([]), coupon: couponSchema, expectedTotal: z.number().int().nonnegative().optional(),
+  items: cartItemsSchema.default([]), coupon: couponSchema,coupons:couponsSchema, expectedTotal: z.number().int().nonnegative().optional(),
 }));
+const codesOf=(input:{coupon:string;coupons:string[]})=>[...new Set(input.coupons.length?input.coupons:input.coupon?[input.coupon]:[])];
 const preferenceSchema = z.object({ token: z.string().regex(/^[a-f\d]{64}$/), enabled: z.literal(false) });
 const code = (kind: string, id: string, now: number) =>
   `${kind === 'repair' ? 'ST' : kind === 'order' ? 'PE' : 'SC'}-${new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'America/Lima' }).format(now)}-${id.slice(0, 8).toUpperCase()}`;
@@ -38,7 +42,7 @@ export const publicRequests = new Hono<Env>()
   .post('/cart', async c => {
     await rate(c, `cart:${ip(c)}`, 100, 60);
     const input = validate(checkoutSchema, await json(c));
-    return c.json(await checkout(c.env.DB, input.items, input.coupon, false));
+    return c.json((await checkout(c.env,input.items,codesOf(input))).quote);
   })
   .post('/', async c => {
     await rate(c, `requests:${ip(c)}`, 18, 600);
@@ -56,8 +60,8 @@ export const publicRequests = new Hono<Env>()
     } else raw = await json(c);
     const input = validate(submissionSchema, raw);
     if (photos.length && input.kind !== 'repair' && input.kind !== 'warranty') throw new Problem(400, 'PHOTOS', 'Los adjuntos corresponden a servicio técnico y garantías.');
-    if (input.kind !== 'order' && (input.items.length || input.coupon)) throw new Problem(400, 'CART', 'Solo los pedidos pueden incluir un carrito o un cupón.');
-    const data = { ...input, turnstile: undefined };
+    if (input.kind !== 'order' && (input.items.length || codesOf(input).length)) throw new Problem(400, 'CART', 'Solo los pedidos pueden incluir un carrito o un cupón.');
+    const data = { ...input, coupons:input.coupons.length?input.coupons:undefined, turnstile: undefined };
     const fingerprints = await Promise.all(photos.map(async image => {
       const hash = await crypto.subtle.digest('SHA-256', image.data);
       return Array.from(new Uint8Array(hash)).join(',');
@@ -78,7 +82,8 @@ export const publicRequests = new Hono<Env>()
     if (cached) return cached;
     await verifyTurnstile(c, input.turnstile);
     await rate(c, `request-phone:${await digest(input.phone)}`, 8, 600);
-    const order = input.kind === 'order' ? await checkout(db, input.items, input.coupon, true) : null;
+    const priced = input.kind === 'order' ? await checkout(c.env,input.items,codesOf(input),{confirm:true,phone:input.phone}) : null;
+    const order=priced?.quote;
     if (order && input.expectedTotal !== order.total) throw new Problem(409, 'TOTAL_CHANGED', 'El total cambió. Verifica el stock y el total antes de registrar el pedido.');
     const id = crypto.randomUUID();
     const now = Date.now();
@@ -91,8 +96,14 @@ export const publicRequests = new Hono<Env>()
       enqueue(c.env,`new:${id}`,input.kind,'admin',id,reference),
     ];
     if (input.whatsapp) statements.push(enqueue(c.env,`receipt:${id}`,order ? 'order_received' : 'received','customer',id,reference));
-    if (order) {
-      statements.push(db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?)').bind(id,order.total,order.discount,input.coupon || null,order.percent,now));
+    if (order&&priced) {
+      statements.push(db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?)').bind(id,order.total,order.discount,priced.legacyCode,order.percent,now));
+      if(priced.identity&&priced.applied.some(item=>item.rule.perPhone!==null))statements.push(db.prepare('INSERT INTO order_client_keys VALUES (?,?)').bind(id,priced.identity));
+      const hold=await holdMinutes(db);
+      if(hold>0)statements.push(db.prepare('INSERT INTO order_hold_deadlines(order_id,expires) VALUES(?,?)').bind(id,now+hold*60_000));
+      for(const {benefit,campaign} of priced.applied)statements.push(db.prepare(`INSERT INTO order_benefits
+        (order_id,offer_id,revision,campaign_revision,amount,units,redeemed_at,snapshot) VALUES (?,?,?,?,?,?,?,?)`)
+        .bind(id,benefit.id,benefit.revision,campaign?.revision??null,benefit.amount,benefit.units,order.serverNow,JSON.stringify(benefit)));
       for (const item of order.lines) {
         statements.push(db.prepare('INSERT INTO order_items VALUES (?,?,?,?,?)').bind(id,item.variantId,item.quantity,item.priceCents,JSON.stringify(item)));
         statements.push(db.prepare(`INSERT OR IGNORE INTO outbox(key,event,audience,reference,created,next_at)
@@ -113,7 +124,7 @@ export const publicRequests = new Hono<Env>()
       const retried = await replay();
       if (retried) return retried;
       if (String(error).includes('duplicate_submissions')) throw new Problem(409, 'DUPLICATE_REQUEST', 'Ya recibimos una solicitud igual hace unos minutos.');
-      if (String(error).includes('STOCK_OR_PRICE_CHANGED') || String(error).includes('COUPON_CHANGED')) throw new Problem(409, 'CART_CHANGED', 'El stock, el precio o el cupón cambió. Actualiza el carrito.');
+      if (['STOCK_OR_PRICE_CHANGED','COUPON_CHANGED','BENEFIT_CHANGED'].some(code=>String(error).includes(code))) throw new Problem(409, 'CART_CHANGED', 'El stock, el precio o la promoción cambió. Actualiza el carrito.');
       throw error;
     }
     c.executionCtx.waitUntil(drain(c.env));
@@ -174,16 +185,18 @@ export const adminRequests = new Hono<Env>().use('*', session, changed)
   .get('/:id', async c => {
     const id = validate(z.uuid(), c.req.param('id'));
     const db = c.env.DB;
-    const [request, attachments, items] = await db.batch([
+    const [request, attachments, items, discounts] = await db.batch([
       db.prepare(`SELECT r.id,r.kind,r.name,r.phone,r.email,r.device_brand,r.device_model,r.issue,r.description,r.status,r.created,
         r.opted_in,o.total,o.discount,o.coupon FROM requests r LEFT JOIN orders o ON o.id=r.id WHERE r.id=?`).bind(id),
       db.prepare('SELECT id,type FROM media WHERE request_id=?').bind(id),
       db.prepare('SELECT snapshot FROM order_items WHERE order_id=?').bind(id),
+      db.prepare('SELECT snapshot,released_at FROM order_benefits WHERE order_id=? ORDER BY offer_id').bind(id),
     ]);
     const row = request.results[0] as unknown as RequestRow | undefined;
     if (!row) throw new Problem(404,'REQUEST','La solicitud no existe.');
     return c.json({ ...row, code: code(row.kind,row.id,row.created), next: choices(row.kind,row.status), attachments: attachments.results,
-      items: (items.results as {snapshot: string}[]).map(item => JSON.parse(item.snapshot)) });
+      items: (items.results as {snapshot: string}[]).map(item => JSON.parse(item.snapshot)),
+      benefits:(discounts.results as {snapshot:string;released_at:number|null}[]).map(item=>({...JSON.parse(item.snapshot),releasedAt:item.released_at})) });
   })
   .patch('/:id', async c => {
     const id = validate(z.uuid(), c.req.param('id'));

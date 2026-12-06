@@ -33,8 +33,10 @@ export function commercialMessage(topic: Topic, product?: ProductMessage) {
   return [greeting, product && productLines(product), prompts[topic]].filter(Boolean).join('\n\n');
 }
 
-export function cartMessage(items: { product: ProductMessage; quantity: number }[], totalCents: number, code?: string) {
+export function cartMessage(items: { product: ProductMessage; quantity: number }[], totalCents: number, code?: string,
+  savings:{title:string;code?:string;amount:number}[]=[]) {
   return [greeting, code ? `Pedido registrado: ${code}` : 'Quisiera consultar por mi carrito:',
     ...items.map(({ product, quantity }) => `${quantity} × ${productLines(product)}\nSubtotal: ${pen(product.priceCents * quantity)}`),
+    ...savings.map(item=>`${item.title}${item.code&&item.code!==item.title?' ('+item.code+')':''}: −${pen(item.amount)}`),
     `Total: ${pen(totalCents)}`, '¿Podrían indicarme cómo continuar?'].join('\n\n');
 }

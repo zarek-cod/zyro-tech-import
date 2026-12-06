@@ -23,6 +23,13 @@ export async function catalog(db: D1Database, published: boolean, id?: string) {
   const products = (await (id ? query.bind(id) : query).all<ProductRow>()).results;
   return attach(db,products);
 }
+export async function catalogSelection(db:D1Database,ids:string[],variants:string[]) {
+  if(!ids.length&&!variants.length)return [];
+  const result=await db.prepare(`${select} WHERE p.published=1 AND (p.id IN (SELECT value FROM json_each(?)) OR p.id IN
+    (SELECT product_id FROM variants WHERE id IN (SELECT value FROM json_each(?)))) ORDER BY p.updated DESC LIMIT 75`)
+    .bind(JSON.stringify(ids),JSON.stringify(variants)).all<ProductRow>();
+  return attach(db,result.results);
+}
 
 export const browseSchema = z.object({
   page:z.coerce.number().int().min(1).max(100_000).default(1),

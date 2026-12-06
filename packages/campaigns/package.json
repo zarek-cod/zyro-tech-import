@@ -1,0 +1,16 @@
+{
+  "name": "@zyro/campaigns",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/model.ts",
+    "./engine": "./src/engine.ts",
+    "./themes": "./src/themes/registry.ts",
+    "./christmas": "./src/themes/christmas/ChristmasScene.tsx",
+    "./progress": "./src/UnlockProgress.tsx",
+    "./clock": "./src/clock.ts"
+  },
+  "dependencies": { "zod": "^4.0.0" },
+  "peerDependencies": { "react": "^19.0.0" }
+}

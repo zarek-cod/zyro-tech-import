@@ -5,14 +5,18 @@ import { type Env, Problem, audit, json, rate, validate } from '../../../core/ht
 import { changed, owner, session } from '../../auth/routes';
 import { images, multipart, serve } from '../../media/services/files';
 import { browse, browseSchema, catalog } from '../repositories';
+import { advertisePrices } from '../../promotions/services/benefits';
 
 const productId = (value: string) => validate(z.uuid(), value);
 const lookup = z.object({ name: z.string().trim().min(2).max(80), brand: z.uuid().optional() });
 const stock = z.object({ stock: z.number().int().min(0).max(100_000), previous: z.number().int().min(0).max(100_000) });
 const productInput = z.object({ product: productSchema, revision: z.number().int().min(0) });
 export const publicCatalog = new Hono<Env>()
-  .get('/', async c => c.json(await catalog(c.env.DB, true)))
-  .get('/browse', async c => c.json(await browse(c.env.DB,true,validate(browseSchema,c.req.query()))))
+  .get('/', async c => c.json(await advertisePrices(c.env,await catalog(c.env.DB,true))))
+  .get('/browse', async c => {
+    const page=await browse(c.env.DB,true,validate(browseSchema,c.req.query()));
+    return c.json({...page,items:await advertisePrices(c.env,page.items)});
+  })
   .get('/models', async c => {
     const brand = validate(z.string().trim().min(1).max(80),c.req.query('brand'));
     const rows = await c.env.DB.prepare(`SELECT DISTINCT m.name FROM models m
@@ -34,7 +38,7 @@ export const publicCatalog = new Hono<Env>()
   .get('/product/:id', async c => {
     const [result] = await catalog(c.env.DB, true, productId(c.req.param('id')));
     if (!result) throw new Problem(404, 'PRODUCT', 'Producto no disponible.');
-    return c.json(result);
+    return c.json((await advertisePrices(c.env,[result]))[0]);
   })
   .get('/photo/:id', async c => {
     const id = productId(c.req.param('id'));

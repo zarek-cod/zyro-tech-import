@@ -4,9 +4,9 @@ import { api } from '@zyro/ui';
 
 export type CartLine = { product: CommerceProduct; variant: Variant; quantity: number };
 type Settings = {whatsapp:string;turnstileSiteKey:string};
-type Content = {studio:Studio;demo:boolean;demoTracking:string|null};
-type Saved = {cart:CartLine[];favorites:string[];comparison:string[]};
-const empty:Saved = {cart:[],favorites:[],comparison:[]};
+type Content = {studio:Studio;demo:boolean;demoTracking:string|null;serverNow?:number;christmas?:{title:string;subtitle:string;end:number}|null};
+type Saved = {cart:CartLine[];favorites:string[];comparison:string[];later:CartLine[];autoDrawer:boolean};
+const empty:Saved = {cart:[],favorites:[],comparison:[],later:[],autoDrawer:true};
 
 function read(key:string) {
   try {return {...empty,...JSON.parse(localStorage.getItem(key) ?? '{}')} as Saved;}
@@ -18,6 +18,8 @@ function useCommerce() {
   const [content,setContent] = useState<Content>({studio:defaultStudio,demo:false,demoTracking:null});
   const [key,setKey] = useState('');
   const [saved,setSaved] = useState<Saved>(empty);
+  const [direct,setDirect]=useState<CartLine[]>([]);
+  const [removed,setRemoved]=useState<CartLine>();
   const [drawer,setDrawer] = useState(false);
   const [notice,setNotice] = useState('');
   useEffect(() => {
@@ -25,6 +27,7 @@ function useCommerce() {
     api<Content>('/storefront').then(value=>{
       const namespace = 'zyro-commerce-v2:'+(value.demo?'demo':'normal');
       setContent(value);setSaved(read(namespace));setKey(namespace);
+      try {setDirect(JSON.parse(sessionStorage.getItem(namespace+':direct')??'[]') as CartLine[]);} catch {setDirect([]);}
     }).catch(()=>{});
   },[]);
   useEffect(()=>{
@@ -50,20 +53,40 @@ function useCommerce() {
     style.setProperty('--campaign-opacity',String(studio.gradient/190));
     document.documentElement.dataset.depth=studio.effect;
   },[studio]);
-  function add(product:CommerceProduct,variant:Variant) {
-    if (variant.stock<1) return;
+  function add(product:CommerceProduct,variant:Variant,quantity=1) {
+    if (variant.stock<quantity||quantity<1) return;
     const current=saved.cart.find(item=>item.variant.id===variant.id);
-    if ((current && current.quantity>=Math.min(variant.stock,20)) || (!current && saved.cart.length>=10)) {
+    if ((current?.quantity??0)+quantity>Math.min(variant.stock,20)||(!current&&saved.cart.length>=10)) {
       setNotice('Alcanzaste el máximo disponible para este carrito.');return;
     }
-    setSaved(previous=>({...previous,cart:current ? previous.cart.map(item=>item.variant.id===variant.id?{product,variant,quantity:item.quantity+1}:item)
-      : [...previous.cart,{product,variant,quantity:1}]}));
+    setSaved(previous=>({...previous,cart:current ? previous.cart.map(item=>item.variant.id===variant.id?{product,variant,quantity:item.quantity+quantity}:item)
+      : [...previous.cart,{product,variant,quantity}]}));
     setNotice(product.name+' en tu carrito');
-    setDrawer(true);
+    if(saved.autoDrawer)setDrawer(true);
   }
   function quantity(id:string,quantity:number) {
+    if(quantity<1)setRemoved(saved.cart.find(item=>item.variant.id===id));
     setSaved(previous=>({...previous,cart:previous.cart.flatMap(item=>item.variant.id!==id ? [item] : quantity<1 ? [] :
       [{...item,quantity:Math.min(quantity,Math.max(1,item.variant.stock),20)}])}));
+  }
+  function saveLater(item:CartLine) {
+    setSaved(previous=>({...previous,cart:previous.cart.filter(value=>value.variant.id!==item.variant.id),later:[item,...previous.later.filter(value=>value.variant.id!==item.variant.id)]}));
+  }
+  function restore(item:CartLine) {
+    if(saved.cart.length>=10&&!saved.cart.some(value=>value.variant.id===item.variant.id)){setNotice('Tu carrito ya contiene diez variantes.');return;}
+    setSaved(previous=>({...previous,cart:[...previous.cart.filter(value=>value.variant.id!==item.variant.id),previous.cart.find(value=>value.variant.id===item.variant.id)??item],
+      later:previous.later.filter(value=>value.variant.id!==item.variant.id)}));
+    setRemoved(undefined);
+  }
+  function buyNow(items:CartLine[]) {
+    if(!key||!items.length||items.some(item=>item.quantity>item.variant.stock))return;
+    try {sessionStorage.setItem(key+':direct',JSON.stringify(items));location.assign('/comprar/');}
+    catch {setNotice('Habilita el almacenamiento de sesión para iniciar la compra directa.');}
+  }
+  function changeDirect(id:string,units:number) {
+    const items=direct.flatMap(item=>item.variant.id!==id?[item]:units<1?[]:[{...item,quantity:Math.min(units,item.variant.stock,20)}]);
+    try {sessionStorage.setItem(key+':direct',JSON.stringify(items));} catch { /* The selection remains in this tab. */ }
+    setDirect(items);
   }
   function toggle(group:'favorites'|'comparison',id:string) {
     const values=saved[group];
@@ -72,7 +95,9 @@ function useCommerce() {
     }
     setSaved(previous=>({...previous,[group]:previous[group].includes(id)?previous[group].filter(value=>value!==id):[...previous[group],id]}));
   }
-  return {settings,content,studio,featured:activeCampaigns(studio),saved,drawer,setDrawer,notice,setNotice,add,quantity,toggle,
+  return {settings,content,studio,featured:activeCampaigns(studio).filter(item=>item.image!=='holiday'),saved,direct,removed,drawer,setDrawer,notice,setNotice,add,quantity,toggle,
+    saveLater,restore,buyNow,changeDirect,setAutoDrawer:(autoDrawer:boolean)=>setSaved(previous=>({...previous,autoDrawer})),
+    clearDirect:()=>{try{sessionStorage.removeItem(key+':direct');}catch{/* storage may be unavailable */}setDirect([]);},
     clearCart:()=>setSaved(previous=>({...previous,cart:[]}))};
 }
 export function ShopProvider({children}:{children:ReactNode}) {

@@ -29,3 +29,13 @@ test('pantalla de acceso ocupa todo el ancho y el laboratorio conserva la navega
   await view(page,lab,'.lab-example');
   await expect(page).toHaveScreenshot('lab-movil.png');
 });
+test('Navidad tiene su propia composición comercial sin desborde en móvil',async ({page,request})=>{
+  const response=await request.get(store+'/api/v1/promotions');
+  const snapshot=await response.json();
+  expect(snapshot.campaign).toBeTruthy();
+  await page.route('**/api/v1/promotions',route=>route.fulfill({json:{...snapshot,serverNow:snapshot.campaign.start+86_400_000,fixed:true}}));
+  await page.setViewportSize({width:390,height:844});
+  await view(page,store+'/promociones/','.christmas-scene');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page).toHaveScreenshot('navidad-movil.png');
+});

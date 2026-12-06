@@ -10,4 +10,9 @@ for (const app of ['storefront','admin','lab']) {
   await cp(resolve(root, 'assets/brand/logo.webp'), resolve(out, 'logo.webp'));
   for (const image of variants) await cp(resolve(root,'assets/brand',image),resolve(out,image));
   if (app !== 'lab') await cp(resolve(root,'assets/editorial'),resolve(root,'apps',app,'public','editorial'),{recursive:true});
+  else {
+    const editorial=resolve(root,'apps','lab','public','editorial');
+    await mkdir(editorial,{recursive:true});
+    await cp(resolve(root,'assets/editorial/navidad.webp'),resolve(editorial,'navidad.webp'));
+  }
 }

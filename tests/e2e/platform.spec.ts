@@ -3,6 +3,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOTP, Secret } from 'otpauth';
+import { christmasWindow, defaultCampaign, newOffer } from '@zyro/campaigns';
 // The same local runner starts each service with an isolated D1 and R2 state.
 import { bootstrap, ensureLocal, execute, local, migrate, ready, services, startChild, stopChild } from '../../scripts/local.mjs';
 
@@ -328,6 +329,92 @@ test('paginación, filtros combinados y publicación de Theme Studio con permiso
   await expect(page.getByRole('heading',{name:'Catálogo',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Equipo de prueba',exact:true})).toBeVisible();
   await expect(page.getByText('Tema de prueba publicado',{exact:true})).toBeVisible();
+});
+
+test('Navidad y cupones V3 respetan ventanas, alcance, visibilidad y canjes concurrentes',async ({page})=>{
+  const id=randomUUID(),offer=randomUUID(),bundle=randomUUID();
+  const start=christmasWindow.start,end=christmasWindow.end;
+  const clock=async(instant:number|null)=>expect((await owner.put('admin/marketing/demo-clock',{data:{instant}})).status()).toBe(200);
+  const rule={...newOffer('coupon'),code:'CESTA25',title:'Cupón privado de prueba',status:'published',start,end,limit:1,perPhone:1,stack:false,
+    include:{...newOffer('coupon').include,variants:[firstVariant]},minQty:2,value:2500,campaignId:id};
+  const items=[{variantId:firstVariant,quantity:2,priceCents:100_000}];
+  const cart=async(coupons=['CESTA25'],selection=items)=>{
+    const response=await publicApi.post('requests/cart',{data:{items:selection,coupons}});
+    expect(response.status()).toBe(200);
+    return response.json();
+  };
+  const campaign=await owner.put('admin/marketing/campaigns/'+id,{data:{...defaultCampaign,name:'Navidad verificada',status:'published'}});
+  expect(campaign.status()).toBe(200);
+  expect((await owner.put('admin/marketing/offers/'+offer,{data:rule})).status()).toBe(200);
+  expect((await publicApi.get('admin/marketing')).status()).toBe(401);
+  expect((await publicApi.put('admin/marketing/demo-clock',{data:{instant:start}})).status()).toBe(401);
+  try {
+    await clock(start-1);
+    expect((await cart()).rejected[0].reason).toBe('CAMPAIGN');
+    await clock(start);
+    const market=await (await publicApi.get('promotions')).json();
+    expect(market.serverNow).toBe(start);
+    expect(market.offers.some((item:{code:string})=>item.code===rule.code)).toBe(false);
+    expect((await cart(undefined,[{...items[0],quantity:1}])).progress).toMatchObject({current:1,goal:2,unit:'quantity'});
+    expect((await cart()).total).toBe(150_000);
+    await clock(end-1000);
+    expect((await cart()).discount).toBe(50_000);
+    await page.goto(storeUrl+'/promociones/');
+    await expect(page.getByRole('heading',{name:'Navidad verificada'})).toBeVisible();
+    await clock(end);
+    expect((await cart()).total).toBe(200_000);
+    await page.reload();
+    await expect(page.getByRole('heading',{name:'Las promociones navideñas han terminado.'})).toBeVisible();
+    await expect(page.locator('.christmas-snow')).toHaveCount(0);
+    expect((await owner.put('admin/marketing/campaigns/'+id,{data:{...defaultCampaign,revision:1,end:end+60_000,status:'published'}})).status()).toBe(200);
+    expect((await owner.put('admin/marketing/offers/'+offer,{data:{...rule,revision:1,end:null,minQty:1}})).status()).toBe(200);
+    expect((await owner.put('admin/marketing/offers/'+bundle,{data:{...newOffer('bundle'),title:'Combo verificado',status:'published',value:160_000,priority:90,
+      components:[{variantId:firstVariant,quantity:1},{variantId:secondVariant,quantity:1}]}})).status()).toBe(200);
+    const combo=await cart([],[{...items[0],quantity:1},{variantId:secondVariant,quantity:1,priceCents:90_000}]);
+    expect(combo.total).toBe(160_000);
+    expect(combo.benefits[0].kind).toBe('bundle');
+    const data={kind:'order',name:'Persona de prueba',description:'Pedido con cupón de último canje.',privacy:true,coupons:[rule.code],
+      items:[{...items[0],quantity:1}],expectedTotal:75_000};
+    const order=(value:unknown)=>publicApi.post('requests',{data:value,headers:{'Idempotency-Key':randomUUID()}});
+    const results=await Promise.all([order({...data,phone:'+12025550123'}),order({...data,phone:'+12025550124',description:'Otro pedido para el último canje.'})]);
+    expect(results.map(result=>result.status()).sort()).toEqual([201,409]);
+    expect((await cart()).rejected[0].reason).toBe('EXHAUSTED');
+    const winner=await results.find(result=>result.status()===201)!.json();
+    expect((await owner.patch('admin/requests/'+winner.id,{data:{status:'cancelled'}})).status()).toBe(200);
+    expect((await cart()).benefits[0].code).toBe(rule.code);
+    expect((await owner.put('admin/marketing/reservations',{data:{minutes:1}})).status()).toBe(200);
+    const held=await order({...data,phone:'+12025550125',description:'Pedido retenido hasta el vencimiento.'});
+    expect(held.status()).toBe(201);
+    const heldId=(await held.json()).id;
+    const stored=await (await owner.get('admin/requests/'+heldId)).json();
+    expect(stored.benefits[0].code).toBe(rule.code);
+    await clock(Date.now()+65_000);
+    const expired=await (await owner.post('admin/marketing/reservations/release')).json();
+    expect(expired.released).toBe(1);
+    expect((await (await owner.get('admin/requests/'+heldId)).json()).status).toBe('cancelled');
+    const marketStats=await (await owner.get('admin/marketing')).json();
+    expect(marketStats.usage[offer]).toMatchObject({count:0,released:2,expired:1});
+    const revisions=await (await owner.get('admin/marketing/history/'+offer)).json();
+    expect(revisions.map((row:{revision:number})=>row.revision)).toEqual([2,1]);
+  } finally {
+    await clock(null);
+  }
+});
+
+test('compra directa mantiene las variantes ya guardadas en el carrito',async ({page})=>{
+  await page.goto(storeUrl+'/producto/?id='+productId);
+  const detail=page.locator('.detail-actions');
+  await detail.getByRole('button',{name:'Agregar al carrito'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Seguir explorando'}).click();
+  await page.getByRole('button',{name:'Azul',exact:true}).click();
+  await detail.getByRole('button',{name:'Comprar ahora'}).click();
+  await expect(page).toHaveURL(/\/comprar\//);
+  await expect(page.locator('.checkout-items')).toContainText('Azul');
+  await page.getByRole('button',{name:'Verificar stock y total'}).click();
+  await expect(page.getByRole('button',{name:'Registrar pedido'})).toBeEnabled();
+  await page.goto(storeUrl+'/carrito/');
+  await expect(page.locator('.checkout-items')).toContainText('Titanio');
+  await expect(page.locator('.checkout-items')).not.toContainText('Azul');
 });
 
 test('segundo factor configurado, bloqueo temporal y códigos de un solo uso',async () => {

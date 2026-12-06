@@ -140,7 +140,8 @@ export function Products({create=false,initialId}:{create?:boolean;initialId?:st
       {error&&<Feedback kind="error">{error}</Feedback>}
     </Overlay>
     {id && <article className="admin-card" id="product-editor"><div className="admin-heading"><h2>{selected?.name || 'Nuevo producto'}</h2>
-      <Button variant="glow" onClick={()=>setPreview(true)}><Eye size={17}/>Vista previa</Button></div>
+      <div className="admin-actions"><Button variant="glow" onClick={()=>setPreview(true)}><Eye size={17}/>Vista previa</Button>
+      {selected&&<><a className="admin-link-button" href={'/promociones?crear=1&producto='+selected.id}>Aplicar descuento</a><a className="admin-link-button" href={'/cupones?crear=1&producto='+selected.id}>Crear cupón</a></>}</div></div>
       <div className="admin-segmented editor-tabs" aria-label="Secciones de la ficha">
         {([['general','Información'],['inventory','Variantes y stock'],['media','Fotos']] as const).map(([value,label])=>
           <button type="button" key={value} aria-pressed={panel===value} onClick={()=>setPanel(value)}>{label}</button>)}

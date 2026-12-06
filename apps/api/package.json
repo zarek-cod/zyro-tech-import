@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "hono": "^4.0.0",
+    "@zyro/campaigns": "0.1.0",
     "@zyro/domain": "0.1.0",
     "image-size": "^2.3.0",
     "otpauth": "^9.6.0",

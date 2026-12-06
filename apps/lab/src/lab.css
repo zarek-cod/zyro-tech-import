@@ -100,3 +100,4 @@
 @keyframes lab-aurora{50%{background-position:100% 40%}}
 @media(max-width:850px){.lab-shell{grid-template-columns:1fr}.lab-sidebar{display:none}.lab-header .lab-menu{display:inline-grid}.lab-content{padding-inline:1rem}}
 @media(max-width:600px){.lab-grid{grid-template-columns:1fr}.lab-hero{min-height:170px;grid-template-columns:minmax(0,1fr) 70px}.lab-hero-art{width:65px}.lab-section-heading>span{display:none}}
+.lab-market{display:grid;gap:.65rem}.lab-market .checkout-progress{display:grid;gap:.2rem;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.55rem;background:var(--surface)}.lab-market :is(progress,input[type=range]){width:100%;accent-color:var(--brand-primary)}

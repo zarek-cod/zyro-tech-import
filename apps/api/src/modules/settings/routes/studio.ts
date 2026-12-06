@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { defaultStudio, studioSchema, surfaceContrast, type Studio } from '@zyro/domain';
 import { type Env, Problem, audit, json, local, validate } from '../../../core/http';
+import { campaigns, commerceTime } from '../../promotions/repositories/commercial';
+import { phase } from '@zyro/campaigns';
 
 async function setting(db: D1Database,key:string):Promise<Studio> {
   const value = await db.prepare('SELECT value FROM settings WHERE key=?').bind(key).first<string>('value');
@@ -22,7 +24,10 @@ export const storefrontSettings = new Hono<Env>()
     c.header('Cache-Control','no-store');
     const demo = local(c.env) && c.env.ZYRO_DEMO==='1';
     const demoTracking = demo ? await c.env.DB.prepare("SELECT value FROM settings WHERE key='demo_tracking'").first<string>('value') : null;
-    return c.json({studio:await setting(c.env.DB,'studio_published'),demo,demoTracking});
+    const now=await commerceTime(c.env);
+    const active=(await campaigns(c.env.DB)).find(item=>item.theme==='christmas'&&phase(item.status,item.start,item.end,now)==='active');
+    return c.json({studio:await setting(c.env.DB,'studio_published'),demo,demoTracking,serverNow:now,
+      christmas:active?{title:active.name,subtitle:active.description,end:active.end}:null});
   });
 export const studioAdmin = new Hono<Env>()
   .get('/',async c => {

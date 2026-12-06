@@ -3,6 +3,7 @@ import { z } from 'zod';
 export type Variant = {
   id: string; sku: string; capacity: string; color: string; condition: 'new' | 'used' | 'refurbished';
   priceCents: number; regularPrice: number; salePriceCents: number | null; saleUntil: string | null; stock: number; battery: number | null;
+  offerPriceCents?:number;offerExpires?:number|null;offerServerNow?:number;
   notes?:{aesthetic:string;functional:string;included:string;history:string};
 };
 export type CommerceProduct = {

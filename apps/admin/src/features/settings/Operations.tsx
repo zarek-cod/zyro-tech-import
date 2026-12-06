@@ -53,7 +53,8 @@ const statusLabels: Record<string,string> = { received:'Recibida', diagnosis:'Di
   repairing:'En reparación', testing:'En pruebas', ready:'Lista', delivered:'Completada', cancelled:'Cancelada', available:'Disponible' };
 type Summary = {id:string;kind:keyof typeof topics;name:string;code:string;status:string;created:number;total:number|null};
 type Detail = Summary & {phone:string;email:string;device_brand:string;device_model:string;issue:string;description:string; opted_in:number;
-  attachments:{id:string;type:string}[];items:{sku:string;name:string;quantity:number;priceCents:number}[];next:string[];discount:number|null;coupon:string|null};
+  attachments:{id:string;type:string}[];items:{sku:string;name:string;quantity:number;priceCents:number}[];next:string[];discount:number|null;coupon:string|null;
+  benefits:{title:string;code?:string;amount:number;releasedAt:number|null}[]};
 export function Requests({ initial }: {initial:string}) {
   const [rows,setRows] = useState<Summary[]>();
   const [page,setPage]=useState(1);
@@ -115,7 +116,8 @@ export function Requests({ initial }: {initial:string}) {
       {!!detail.attachments.length && <ul>{detail.attachments.map((item,index) => <li key={item.id}><a href={'/api/v1/admin/requests/attachment/'+item.id}>Descargar foto {index+1}</a></li>)}</ul>}
       {!!detail.items.length && <><h3>Detalle del pedido</h3><ul>{detail.items.map(item => <li key={item.sku}>
         {item.quantity} × {item.name} · {item.sku} · {pen(item.priceCents)}
-      </li>)}</ul><p>Total {pen(detail.total ?? 0)} {detail.discount ? '· Descuento '+pen(detail.discount) : ''}</p></>}
+      </li>)}</ul>{detail.benefits?.map((benefit,index)=><p key={index}>{benefit.title} {benefit.code} · −{pen(benefit.amount)} {benefit.releasedAt?'· Liberado':''}</p>)}
+      <p>Total {pen(detail.total ?? 0)} {detail.discount ? '· Descuento '+pen(detail.discount) : ''}</p></>}
       {!!detail.next.length && <form className="zy-form" onSubmit={async event => {
         event.preventDefault();if (busy || !status) return;setBusy(true);setError('');
         try {await api('/admin/requests/'+detail.id,{method:'PATCH',data:{status}});await open(detail.id);await list();setNotice('Estado actualizado.');}

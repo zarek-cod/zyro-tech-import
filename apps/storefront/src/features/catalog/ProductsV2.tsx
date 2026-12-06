@@ -5,18 +5,20 @@ import { Breadcrumbs, EmptyShop } from './CommerceShell';
 import { stockLabel, useShop } from './shop';
 
 const pick = (product:CommerceProduct) => product.variants.find(item=>item.stock>0) ?? product.variants[0];
-export function ProductCard({product,compact=false}:{product:CommerceProduct;compact?:boolean}) {
-  const {saved,toggle,add,content}=useShop();
+export function ProductCard({product,compact=false,promotion}:{product:CommerceProduct;compact?:boolean;promotion?:{saving:number;variantId:string}}) {
+  const {saved,toggle,add,buyNow,content,settings}=useShop();
   const [quick,setQuick]=useState(false);
-  const [variantId,setVariantId]=useState('');
+  const [variantId,setVariantId]=useState(promotion?.variantId??'');
+  const [units,setUnits]=useState(1);
   const variant=product.variants.find(item=>item.id===variantId)??pick(product);
   if (!variant) return null;
   const favourite=saved.favorites.includes(product.id);
   const compare=saved.comparison.includes(product.id);
-  const discount=Math.round(100*(variant.regularPrice-variant.priceCents)/Math.max(1,variant.regularPrice));
+  const sale=variant.offerPriceCents??(variant.priceCents-(promotion?.variantId===variant.id?promotion.saving:0));
+  const discount=Math.round(100*(variant.regularPrice-sale)/Math.max(1,variant.regularPrice));
   const first=product.photos[0],second=product.photos[1];
   return <>
-    <article className={'product-card'+(compact?' compact':'')}>
+    <article className={'product-card'+(compact?' compact':'')+(promotion?' seasonal-card':'')}>
       <div className="product-media">
         <a href={productPath(product.id)} className="product-image-link" aria-label={'Ver '+product.name}>
           {first ? <img src={productPhoto(first)} alt={content.demo ? 'Imagen referencial de '+product.name : product.name} width="420" height="420" loading="lazy"/> : <Package size={46}/>}
@@ -35,24 +37,32 @@ export function ProductCard({product,compact=false}:{product:CommerceProduct;com
         <h3><a href={productPath(product.id)}>{product.name}</a></h3>
         <p>{[variant.capacity,variant.color,variant.battery!==null?'Batería '+variant.battery+'%':''].filter(Boolean).join(' · ')}</p>
         <div className="product-bottom"><div>
-          <div className="product-price"><strong>{pen(variant.priceCents)}</strong>{variant.regularPrice>variant.priceCents&&<del>{pen(variant.regularPrice)}</del>}</div>
+          <div className="product-price"><strong>{pen(sale)}</strong>{variant.regularPrice>sale&&<del>{pen(variant.regularPrice)}</del>}</div>
           <span className="product-stock" data-stock={variant.stock>0}>{stockLabel(variant.stock)}</span>
         </div><div className="product-controls">
           <button className="zy-icon-button" type="button" aria-label={compare?'Quitar de comparación':'Añadir a comparación'} aria-pressed={compare}
             onClick={()=>toggle('comparison',product.id)}><GitCompareArrows size={18}/></button>
-          <button className="zy-icon-button product-add" type="button" disabled={!variant.stock} aria-label="Agregar al carrito" onClick={()=>add(product,variant)}><ShoppingBag size={18}/></button>
         </div></div>
+        <div className="product-purchase">
+          <button className="shop-action secondary" type="button" disabled={!variant.stock} onClick={()=>product.variants.length>1?setQuick(true):add(product,variant)}><ShoppingBag size={17}/>Agregar al carrito</button>
+          <button className="shop-action primary" type="button" disabled={!variant.stock} onClick={()=>product.variants.length>1?setQuick(true):buyNow([{product,variant,quantity:1}])}>Comprar ahora <ArrowUpRight size={16}/></button>
+        </div>
       </div>
     </article>
     <Overlay open={quick} onClose={()=>setQuick(false)} title={product.name}>
       <div className="quick-grid">
         {first&&<img src={productPhoto(first)} alt={content.demo?'Imagen referencial DEMO':product.name} width="420" height="420"/>}
         <div><p>{product.description}</p>
-          <label className="zy-field zy-label">Variante<select className="zy-select" value={variant.id} onChange={event=>setVariantId(event.target.value)}>
+          <label className="zy-field zy-label">Variante<select className="zy-select" value={variant.id} onChange={event=>{setVariantId(event.target.value);setUnits(1);}}>
             {product.variants.map(item=><option key={item.id} value={item.id}>{[item.capacity,item.color,conditionLabels[item.condition],item.sku].filter(Boolean).join(' · ')}</option>)}</select></label>
-          <p className="detail-price">{pen(variant.priceCents)}</p>
-          <button className="shop-action primary" disabled={!variant.stock} onClick={()=>{setQuick(false);add(product,variant);}}><ShoppingBag size={18}/>Agregar al carrito</button>
+          <p className="detail-price">{pen(sale)}</p>
+          <label className="zy-field">Cantidad <input type="number" min={1} max={Math.min(20,variant.stock)} value={units}
+            onChange={event=>setUnits(Math.min(Math.max(1,Number(event.target.value)),Math.max(1,Math.min(20,variant.stock))))}/></label>
+          <div className="product-purchase"><button className="shop-action secondary" disabled={!variant.stock} onClick={()=>{setQuick(false);add(product,variant,units);}}><ShoppingBag size={18}/>Agregar al carrito</button>
+            <button className="shop-action primary" disabled={!variant.stock} onClick={()=>buyNow([{product,variant,quantity:units}])}>Comprar ahora <ArrowRight size={17}/></button></div>
           <a className="shop-action secondary" href={productPath(product.id)}>Ver ficha completa <ArrowRight size={17}/></a>
+          {settings?.whatsapp&&<a className="shop-action quiet" href={clickToChat(settings.whatsapp,commercialMessage('availability',{...variant,name:product.name,url:productPath(product.id)}))??undefined}
+            rel="noreferrer" target="_blank"><MessageCircle size={17}/> Consultar por WhatsApp</a>}
         </div>
       </div>
     </Overlay>
@@ -210,6 +220,7 @@ export function ProductDetail({initial}:{initial?:string}) {
   const favorite=shop.saved.favorites.includes(product.id);
   const compare=shop.saved.comparison.includes(product.id);
   const add=()=>shop.add(product,selected);
+  const advertised=selected.offerPriceCents??selected.priceCents;
   return <div className="shop-frame shop-inner">
     <Breadcrumbs items={[{label:'Catálogo',href:'/catalogo/'},{label:product.name}]}/>
     <div className="detail-shell">
@@ -225,11 +236,12 @@ export function ProductDetail({initial}:{initial?:string}) {
       <section className="detail-copy">
         <div className="product-overline"><span>{product.brandName}</span>{shop.content.demo&&<span className="demo-label">DEMO</span>}</div>
         <h1>{product.name}</h1><p className="detail-description">{product.description}</p>
-        <div className="detail-price">{pen(selected.priceCents)} {selected.regularPrice>selected.priceCents&&<del>{pen(selected.regularPrice)}</del>}</div>
+        <div className="detail-price">{pen(advertised)} {selected.regularPrice>advertised&&<del>{pen(selected.regularPrice)}</del>}</div>
         <p className="product-stock" data-stock={selected.stock>0}>{stockLabel(selected.stock)} <span>· {selected.sku}</span></p>
         <VariantSelectors product={product} variant={selected} onChange={setSelected}/>
         <div className="detail-actions">
           <button className="shop-action primary" disabled={!selected.stock} onClick={add}><ShoppingBag size={19}/> Agregar al carrito</button>
+          <button className="shop-action secondary" disabled={!selected.stock} onClick={()=>shop.buyNow([{product,variant:selected,quantity:1}])}>Comprar ahora <ArrowRight size={17}/></button>
           {wa&&<a className="shop-action secondary" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={19}/> Consultar por WhatsApp</a>}
         </div>
         <div className="detail-secondary">
@@ -258,7 +270,7 @@ export function ProductDetail({initial}:{initial?:string}) {
     {!!related.length&&<section className="shop-section"><div className="section-heading"><h2>También te puede interesar</h2><a href="/catalogo/">Ver catálogo <ArrowUpRight size={17}/></a></div>
       <div className="product-grid">{related.map(item=><ProductCard key={item.id} product={item} compact/>)}</div>
     </section>}
-    <div className="sticky-buy"><div><strong>{pen(selected.priceCents)}</strong><small>{stockLabel(selected.stock)}</small></div>
+    <div className="sticky-buy"><div><strong>{pen(advertised)}</strong><small>{stockLabel(selected.stock)}</small></div>
       <button className="shop-action primary" disabled={!selected.stock} onClick={add}><ShoppingBag size={17}/>Agregar</button></div>
     <Overlay open={zoom} onClose={()=>setZoom(false)} title={'Galería de '+product.name}>
       {hero&&<img className="detail-zoom" src={productPhoto(hero)} alt={shop.content.demo?'Imagen referencial DEMO':product.name}/>}

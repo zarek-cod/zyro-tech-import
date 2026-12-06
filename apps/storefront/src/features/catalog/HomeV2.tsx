@@ -3,6 +3,7 @@ import { campaignImages, defaultStudio, type Campaign, type CommerceProduct, typ
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, GitCompareArrows, Headphones, ShieldCheck, Smartphone, Snowflake, Tablet, Wrench, Zap, api } from '@zyro/ui';
 import { ProductCard } from './ProductsV2';
 import { useShop } from './shop';
+import { useServerClock } from '@zyro/campaigns/clock';
 
 export function Countdown({end}:{end:number}) {
   const [now,setNow]=useState(Date.now);
@@ -14,11 +15,10 @@ export function Countdown({end}:{end:number}) {
 export function CampaignBanner({campaign}:{campaign:Campaign}) {
   return <article className={'campaign-banner on-night'+(campaign.image==='holiday'?' holiday':'')} data-image={campaign.image}>
     <img src={campaignImages[campaign.image]} alt="" loading="lazy"/>
-    {campaign.image==='holiday'&&<span className="campaign-snow" aria-hidden="true">{Array.from({length:9},(_,index)=><i key={index}/>)}</span>}
     <div className="campaign-banner-content">
       {campaign.image==='holiday'&&<span className="campaign-caption"><Snowflake size={17}/> Campaña navideña</span>}
       <h2>{campaign.title}</h2><p>{campaign.subtitle}</p>
-      {campaign.end&&<Countdown end={campaign.end}/>}
+      {campaign.end&&campaign.image!=='holiday'&&<Countdown end={campaign.end}/>}
       <a className="shop-action ice" href={campaign.href}>{campaign.cta}<ArrowUpRight size={18}/></a>
     </div>
   </article>;
@@ -32,6 +32,7 @@ const tiles=[
 ];
 export function HomeScreen() {
   const {featured,content}=useShop();
+  const now=useServerClock(content.christmas?content.serverNow:undefined);
   const [slide,setSlide]=useState(0);
   const [latest,setLatest]=useState<CommerceProduct[]>([]);
   const [brands,setBrands]=useState<string[]>([]);
@@ -41,7 +42,8 @@ export function HomeScreen() {
   },[]);
   const lead=featured.filter(item=>['hero','holiday','new','offers'].includes(item.image));
   const hero=lead[slide]??lead[0]??defaultStudio.campaigns[0];
-  const secondary=featured.filter(item=>['repair','renewed','audio','holiday'].includes(item.image));
+  const secondary=featured.filter(item=>['repair','renewed','audio'].includes(item.image));
+  if(content.christmas&&content.christmas.end>now)secondary.unshift({id:'christmas',...content.christmas,image:'holiday',href:'/promociones/',cta:'Ver campaña',enabled:true,start:null});
   const title=hero.id==='principal'&&hero.title===defaultStudio.campaigns[0].title;
   return <>
     <section className="shop-hero on-night" aria-label="Campañas de la tienda">

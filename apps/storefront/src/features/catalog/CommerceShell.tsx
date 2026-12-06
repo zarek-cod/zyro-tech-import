@@ -18,8 +18,9 @@ export function EmptyShop({icon:Icon=Package,title,copy,href='/catalogo/',action
     <div><h2>{title}</h2><p>{copy}</p><a className="shop-action secondary" href={href}>{action}<ArrowRight size={17}/></a></div></div>;
 }
 
-export function CartLines({lines}:{lines:CartLine[]}) {
-  const {quantity} = useShop();
+export function CartLines({lines,direct=false,save=false}:{lines:CartLine[];direct?:boolean;save?:boolean}) {
+  const shop=useShop();
+  const quantity=direct?shop.changeDirect:shop.quantity;
   return <ul className="cart-lines">
     {lines.map(item=><li key={item.variant.id}>
       <a className="cart-thumb" href={productPath(item.product.id)}>{item.product.photos[0] ? <img src={productPhoto(item.product.photos[0])} alt="" width="72" height="72"/> : <Package size={24}/>}</a>
@@ -27,7 +28,7 @@ export function CartLines({lines}:{lines:CartLine[]}) {
         <div className="cart-controls" role="group" aria-label={'Unidades de '+item.product.name}>
           <button className="zy-icon-button" onClick={()=>quantity(item.variant.id,item.quantity-1)} aria-label="Quitar una unidad"><Minus size={15}/></button>
           <output>{item.quantity}</output><button className="zy-icon-button" disabled={item.quantity>=Math.min(item.variant.stock,20)} onClick={()=>quantity(item.variant.id,item.quantity+1)} aria-label="Añadir una unidad"><Plus size={15}/></button>
-        </div>
+        </div>{save&&<button className="zy-text-button" onClick={()=>shop.saveLater(item)}>Guardar para después</button>}
       </div>
       <div className="cart-item-total"><strong>{pen(item.variant.priceCents*item.quantity)}</strong>
         <button className="zy-icon-button" aria-label={'Eliminar '+item.product.name} onClick={()=>quantity(item.variant.id,0)}><Trash2 size={16}/></button></div>
@@ -141,6 +142,7 @@ export function CommerceShell({children}:{children:ReactNode}) {
     <Overlay open={shop.drawer} onClose={()=>shop.setDrawer(false)} title="Tu carrito" placement="right">
       {shop.saved.cart.length ? <>
         <CartLines lines={shop.saved.cart}/>
+        <label className="zy-check"><input type="checkbox" checked={shop.saved.autoDrawer} onChange={event=>shop.setAutoDrawer(event.target.checked)}/> Abrir el carrito al agregar</label>
         <div className="drawer-totals"><span>Subtotal estimado</span><strong>{pen(subtotal)}</strong></div>
         <a className="shop-action primary full" href="/carrito/">Ir al carrito <ArrowRight size={17}/></a>
         <button className="shop-action secondary full" type="button" onClick={()=>shop.setDrawer(false)}>Seguir explorando</button>

@@ -7,13 +7,13 @@ export function getStaticPaths() {
   return Object.entries({
     catalogo:'Catálogo', celulares:'Celulares', nuevos:'Celulares nuevos', seminuevos:'Seminuevos', accesorios:'Accesorios',
     promociones:'Promociones', novedades:'Novedades', producto:'Ficha de producto', comparador:'Comparador', favoritos:'Favoritos',
-    carrito:'Carrito', 'servicio-tecnico':'Servicio técnico', seguimiento:'Seguimiento', cotizaciones:'Cotizaciones',
+    carrito:'Carrito', comprar:'Compra directa', 'servicio-tecnico':'Servicio técnico', seguimiento:'Seguimiento', cotizaciones:'Cotizaciones',
     garantias:'Garantías', contacto:'Contacto', nosotros:'Nosotros', 'preguntas-frecuentes':'Preguntas frecuentes',
   }).map(([view,title])=>({params:{view},props:{title}}));
 }
 const {title} = Astro.props;
 const view = Astro.params.view;
-const privateViews = ['seguimiento','favoritos','carrito','comparador'];
+const privateViews = ['seguimiento','favoritos','carrito','comparador','comprar'];
 ---
 <BaseLayout title={title + ' | ZYRO TECH IMPORT'} noIndex={privateViews.includes(view ?? '')}>
   <StorefrontV2 view={view} client:load/>

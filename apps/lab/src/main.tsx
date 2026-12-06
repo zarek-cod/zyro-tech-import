@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { normalizePhone } from '@zyro/domain';
-import { ArrowRight, ArrowUpRight, Beaker, Brandmark, Button, Check, ChevronLeft, ChevronRight, ClipboardList, Eye, Feedback, Field, FormErrors, Gauge, Heart, Layers3, LoadingTiles, Menu, Monitor, Overlay, Package, PasswordRules, PhotoInput, Search, ShoppingBag, Sparkles, Stepper, ThemeToggle, X, useFormErrors } from '@zyro/ui';
+import { ArrowRight, ArrowUpRight, Beaker, Brandmark, Button, Check, ChevronLeft, ChevronRight, ClipboardList, Eye, Feedback, Field, FormErrors, Gauge, Heart, Layers3, LoadingTiles, Menu, Monitor, Overlay, Package, PasswordRules, PhotoInput, Search, ShoppingBag, Sparkles, Stepper, Tags, ThemeToggle, X, useFormErrors } from '@zyro/ui';
 import '@zyro/config/fonts';
 import '@zyro/config/theme.css';
 import '@zyro/ui/styles.css';
 import { LayoutShowcase, MotionTimeline, ScrollShowcase } from './MotionExamples';
+import { BundleExample, CouponExample, ScheduleExample, WinterExample } from './MarketingExamples';
 import './lab.css';
 
 type Example={id:string;title:string;description:string;content:ReactNode;code?:string;access?:string};
@@ -55,6 +56,7 @@ const sections=[
   {id:'comercio',label:'Comercio',icon:ShoppingBag},
   {id:'datos',label:'Datos y progreso',icon:Gauge},
   {id:'movimiento',label:'Animaciones',icon:Eye},
+  {id:'marketing',label:'Campañas y cupones',icon:Tags},
 ];
 function Lab() {
   const [active,setActive]=useState(sections[0].id);
@@ -91,6 +93,12 @@ function Lab() {
     return()=>clearTimeout(timer);
   },[toast]);
   const categories:Record<string,Example[]>={
+    marketing:[
+      {id:'winter-preview',title:'Christmas Edition',description:'Nieve con intensidad ajustable, destellos, contador y finalización.',content:<WinterExample/>},
+      {id:'coupon-progress',title:'Cupón y progreso de compra',description:'Prueba códigos, cantidades y descuentos con las reglas del motor comercial.',content:<CouponExample/>},
+      {id:'commercial-range',title:'Rango de fecha y hora',description:'Edita la vigencia en hora de Lima.',content:<ScheduleExample/>},
+      {id:'bundle-flow',title:'Combo y compra directa',description:'Selecciona las variantes y prueba la confirmación.',content:<BundleExample/>},
+    ],
     acciones:[
       {id:'liquid',title:'Liquid fill y Glow border',description:'Variantes de acción con relleno y foco visible.',content:<div className="lab-actions">
         <Button variant="liquid" onClick={()=>setToast(true)}>Liquid fill <ArrowRight size={17}/></Button><Button variant="glow" onClick={()=>setToast(true)}>Glow border</Button><Button disabled>Desactivado</Button></div>,

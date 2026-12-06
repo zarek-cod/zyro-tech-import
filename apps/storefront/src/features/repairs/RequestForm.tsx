@@ -6,9 +6,9 @@ import { Turnstile } from './Turnstile';
 export type LineInput = {variantId: string; quantity: number; priceCents: number};
 export type Receipt = {id: string; code: string; preferenceToken: string; total: number | null};
 type Details = {kind: typeof requestKinds[number]; name:string; phone:string; email:string; deviceBrand:string; deviceModel:string; issue:string; description:string; privacy:boolean; whatsapp:boolean; turnstile:string};
-export function RequestForm({ siteKey, order, onComplete, initial='repair', suggestedIssue='' }: {
-  siteKey: string; order?: { items: LineInput[]; coupon: string; expectedTotal: number }; onComplete: (receipt: Receipt) => void;
-  initial?:Details['kind']; suggestedIssue?:string;
+export function RequestForm({ siteKey, order, onComplete, initial='repair', suggestedIssue='',blocked=false }: {
+  siteKey: string; order?: { items: LineInput[]; coupon: string; coupons?:string[]; expectedTotal: number }; onComplete: (receipt: Receipt) => void;
+  initial?:Details['kind']; suggestedIssue?:string;blocked?:boolean;
 }) {
   const [data,setData] = useState<Details>({ kind:order ? 'order' : initial, name:'', phone:'', email:'', deviceBrand:'', deviceModel:'',
     issue:suggestedIssue, description:'', privacy:false, whatsapp:false, turnstile:'' });
@@ -26,7 +26,8 @@ export function RequestForm({ siteKey, order, onComplete, initial='repair', sugg
   const key = useRef({ value:'', previous:'' });
   const sending = useRef(false);
   const filesVersion = useRef(0);
-  useEffect(()=>{if(!order)api<Facets>('/catalog/facets').then(result=>setBrands(result.brands.filter(name=>name!=='ZYRO'))).catch(()=>{});},[order]);
+  const isOrder=!!order;
+  useEffect(()=>{if(!isOrder)api<Facets>('/catalog/facets').then(result=>setBrands(result.brands.filter(name=>name!=='ZYRO'))).catch(()=>{});},[isOrder]);
   useEffect(()=>{
     if(!data.deviceBrand.trim()){setModels([]);return;}
     const controller=new AbortController();
@@ -47,7 +48,7 @@ export function RequestForm({ siteKey, order, onComplete, initial='repair', sugg
   }
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending.current) return;
+    if (sending.current||blocked) return;
     const value = { ...data, description: !data.description && order ? 'Pedido desde el catálogo' : data.description };
     const parsed = requestSchema.safeParse(value);
     const groups=[['kind','deviceBrand','deviceModel'],['issue','description'],['photos'],['name','phone','email'],['privacy','turnstile']];
@@ -142,7 +143,7 @@ export function RequestForm({ siteKey, order, onComplete, initial='repair', sugg
     {siteKey && <Turnstile id={prefix+'turnstile'} siteKey={siteKey} attempt={attempt} onToken={token => change('turnstile',token)}/>}</>}
     <div className="repair-actions">
       {!order&&step>0&&<button className="shop-action secondary" type="button" onClick={()=>{setStep(step===3&&!includesPhotos?1:step-1);form.setErrors({});}}><ArrowLeft size={16}/> Anterior</button>}
-      <Button loading={busy} type="submit">{busy ? 'Registrando…' : order ? 'Registrar pedido' : step===4 ? 'Enviar solicitud' : <>Continuar <ArrowRight size={17}/></>}</Button>
+      <Button loading={busy} disabled={blocked} type="submit">{busy ? 'Registrando…' : order ? 'Registrar pedido' : step===4 ? 'Enviar solicitud' : <>Continuar <ArrowRight size={17}/></>}</Button>
     </div>
   </form>;
 }

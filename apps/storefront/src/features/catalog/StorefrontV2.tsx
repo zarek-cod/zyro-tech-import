@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowRight, api, messageOf } from '@zyro/ui';
 import { CartScreen } from '../cart/CartV2';
 import { InfoScreen, ServiceScreen, TrackingScreen } from '../repairs/ServiceV2';
@@ -6,6 +6,7 @@ import { Breadcrumbs, CommerceShell } from './CommerceShell';
 import { HomeScreen } from './HomeV2';
 import { BrowseScreen, ProductDetail, SavedScreen } from './ProductsV2';
 import { ShopProvider } from './shop';
+const PromotionScreen=lazy(()=>import('../promotions/PromotionScreen').then(module=>({default:module.PromotionScreen})));
 
 function Preferences({token}:{token:string}) {
   const [state,setState]=useState<'ready'|'busy'|'success'>('ready');
@@ -38,7 +39,8 @@ export function StorefrontV2({view='inicio'}:{view?:string}) {
   let content;
   if(preference) content=<Preferences token={preference}/>;
   else if(view==='producto'||legacy) content=<ProductDetail initial={legacy||undefined}/>;
-  else if(view==='carrito') content=<CartScreen/>;
+  else if(view==='carrito'||view==='comprar') content=<CartScreen direct={view==='comprar'}/>;
+  else if(view==='promociones') content=<Suspense fallback={<p className="shop-frame shop-inner">Cargando promociones…</p>}><PromotionScreen/></Suspense>;
   else if(view==='favoritos'||view==='comparador') content=<SavedScreen comparison={view==='comparador'}/>;
   else if(view==='seguimiento') content=<TrackingScreen/>;
   else if(view==='servicio-tecnico'||view==='cotizaciones'||view==='garantias') content=<ServiceScreen mode={view}/>;

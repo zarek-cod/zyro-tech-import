@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { limaDate, topics } from '@zyro/domain';
-import { ArrowRight, Boxes, ClipboardList, Gauge, LoadingTiles, PackageCheck, ShoppingBag, api, messageOf } from '@zyro/ui';
+import { limaDate, pen, topics } from '@zyro/domain';
+import { ArrowRight, Boxes, ClipboardList, Gauge, Gift, LoadingTiles, PackageCheck, ShoppingBag, Snowflake, Tags, Ticket, api, messageOf } from '@zyro/ui';
 
 type Overview={
-  totals:{published:number;lowStock:number;activeRequests:number;orders:number};
+  totals:{published:number;lowStock:number;activeRequests:number;orders:number;soldOut:number;pendingOrders:number;fulfilledTotal:number;repairs:number;couponUses:number;activeCampaigns:number;endingCampaigns:number};
   recent:{id:string;kind:keyof typeof topics;status:string;created:number}[];
   series:{date:string;count:number}[];demo:boolean;
 };
@@ -26,10 +26,19 @@ export function Dashboard({owner,navigate}:{owner:boolean;navigate:(path:string)
   const selected=state.series.find(item=>item.date===day);
   return <div className="dashboard admin-stack">
     {state.demo&&<div className="admin-demo">Entorno DEMO · Los indicadores corresponden a registros de prueba.</div>}
+    <section className="admin-card marketing-header marketing-workspace"><div><p><Gauge size={16}/> ZYRO TECH IMPORT</p><h2>Business Studio</h2>
+      <span>{pen(state.totals.fulfilledTotal)} en pedidos entregados · {state.totals.pendingOrders} por atender</span></div>
+      <button className="admin-link-button" onClick={()=>navigate('/calendario')}>Ver calendario comercial <ArrowRight size={18}/></button></section>
     <div className="dashboard-kpis">{cards.map(([key,label,Icon,path])=><button type="button" key={key} className="dashboard-kpi" onClick={()=>navigate(path)}>
       <span className="dashboard-kpi-icon"><Icon size={20}/></span><ArrowRight size={17} aria-hidden="true"/>
       <strong>{state.totals[key]}</strong><small>{label}</small>
     </button>)}</div>
+    <div className="marketing-summary" aria-label="Indicadores comerciales">
+      <div className="admin-card"><span>Productos agotados</span><strong>{state.totals.soldOut}</strong></div>
+      <div className="admin-card"><span>Reparaciones activas</span><strong>{state.totals.repairs}</strong></div>
+      <div className="admin-card"><span>Canjes vigentes de cupones</span><strong>{state.totals.couponUses}</strong></div>
+      <div className="admin-card"><span>Campañas activas</span><strong>{state.totals.activeCampaigns}</strong><small>{state.totals.endingCampaigns} terminan en siete días</small></div>
+    </div>
     <div className="dashboard-grid">
       <article className="admin-card dashboard-activity"><div className="admin-heading"><div><h2>Actividad de solicitudes</h2><p>Últimos siete días · hora de Lima</p></div><ClipboardList size={22}/></div>
         {state.series.length?<><div className="dashboard-chart" aria-label="Solicitudes por día">
@@ -40,7 +49,10 @@ export function Dashboard({owner,navigate}:{owner:boolean;navigate:(path:string)
       <article className="admin-card dashboard-shortcuts"><h2>Accesos rápidos</h2>
         <button onClick={()=>navigate('/productos?crear=1')}><PackageCheck size={20}/><span><strong>Registrar un producto</strong><small>Editar ficha, fotos y variantes</small></span><ArrowRight size={17}/></button>
         <button onClick={()=>navigate('/solicitudes')}><ClipboardList size={20}/><span><strong>Atender solicitudes</strong><small>Revisar reparaciones y pedidos</small></span><ArrowRight size={17}/></button>
-        <button onClick={()=>navigate('/theme-studio')}><Gauge size={20}/><span><strong>Editar la tienda</strong><small>Publicar tema y campañas</small></span><ArrowRight size={17}/></button>
+        <button onClick={()=>navigate('/campanas')}><Snowflake size={20}/><span><strong>Programar campaña</strong><small>Publicar una campaña o editar Navidad</small></span><ArrowRight size={17}/></button>
+        <button onClick={()=>navigate('/cupones?crear=1')}><Ticket size={20}/><span><strong>Crear cupón</strong><small>Vigencia, elegibilidad y canjes</small></span><ArrowRight size={17}/></button>
+        <button onClick={()=>navigate('/promociones?crear=1')}><Tags size={20}/><span><strong>Aplicar descuento</strong><small>Elige productos o variantes</small></span><ArrowRight size={17}/></button>
+        <button onClick={()=>navigate('/combos?crear=1')}><Gift size={20}/><span><strong>Crear combo</strong><small>Combina inventario y precio</small></span><ArrowRight size={17}/></button>
       </article>
     </div>
     <article className="admin-card">

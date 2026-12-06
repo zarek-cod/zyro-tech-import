@@ -101,6 +101,7 @@ export function ThemeStudio() {
           </section>
         </div>}
         {tab==='campaigns'&&<div className="zy-form">
+          <p>Gestiona la escena y los beneficios de Navidad en <a href="/campanas">Campaign Studio</a>. Aquí puedes editar los banners editoriales de la portada.</p>
           <div className="admin-heading"><h3>Banners</h3><Button variant="glow" disabled={draft.campaigns.length>=8} onClick={()=>{
             const id='banner-'+Date.now().toString(36);
             set('campaigns',[...draft.campaigns,{id,title:'Nueva campaña',subtitle:'',image:'hero',href:'/catalogo/',cta:'Ver catálogo',enabled:false,start:null,end:null}]);
@@ -119,7 +120,7 @@ export function ThemeStudio() {
             <Field name="campaign-subtitle" maxLength={125} label="Texto comercial" value={current.subtitle} onChange={event=>campaign('subtitle',event.target.value)}/>
             <Field name="campaign-action" maxLength={30} label="Texto del botón" value={current.cta} onChange={event=>campaign('cta',event.target.value)}/>
             <label className="zy-field">Imagen editorial<select className="zy-select" value={current.image} onChange={event=>campaign('image',event.target.value as Campaign['image'])}>
-              {Object.entries(images).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
+              {Object.entries(images).filter(([key])=>key!=='holiday'||current.image==='holiday').map(([key,name])=><option key={key} value={key}>{key==='holiday'?name+' (histórico)':name}</option>)}</select></label>
             <label className="zy-field">Destino<select className="zy-select" value={current.href} onChange={event=>campaign('href',event.target.value as Campaign['href'])}>
               {targets.map(value=><option key={value}>{value}</option>)}</select></label>
             <Field name="campaign-start" label="Inicio (Lima)" type="datetime-local" value={dateInput(current.start)} onChange={event=>campaign('start',dateValue(event.target.value))}/>

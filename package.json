@@ -38,6 +38,7 @@
     "test:whatsapp": "node --test tests/whatsapp.test.mjs",
     "review:prepare": "node scripts/visual-review.mjs --prepare",
     "review:visual": "node scripts/visual-review.mjs",
+    "review:v3": "node scripts/visual-review-v3.mjs",
     "test:visual": "playwright test --config=playwright.visual.config.ts",
     "test:e2e": "playwright test"
   },

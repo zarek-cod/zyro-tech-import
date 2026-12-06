@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultStudio } from '../packages/domain/src/commerce.ts';
+import { christmasWindow, defaultCampaign, emptySelection, newOffer } from '../packages/campaigns/src/model.ts';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
 const local = join(root,'.local');
@@ -44,6 +45,38 @@ function checkedDemoPath() {
   if (resolve(demoFolder) !== resolve(local,'demo')) throw new Error('Destino DEMO inválido.');
   if (existsSync(demoFolder) && realpathSync(demoFolder) !== resolve(realpathSync(local),'demo')) throw new Error('La carpeta DEMO debe estar dentro de .local.');
 }
+async function seedMarketing(db) {
+  if(await db.prepare("SELECT 1 FROM settings WHERE key='demo_v3_seed'").first())return;
+  const now=Date.now();
+  const campaign={...defaultCampaign,id:id('christmas-2026'),status:'published',revision:1,
+    terms:'Precios y disponibilidad de demostración. Los beneficios se verifican al registrar el pedido. Vigencia en hora de Lima.'};
+  const offer=(key,kind,config)=>({...newOffer(kind),id:id('v3-'+key),title:key,status:'published',revision:1,...config});
+  const toys={...emptySelection,categories:['audio','cargadores','cables','energia','fundas','protectores','relojes']};
+  const rules=[
+    offer('Accesorios en Navidad','discount',{campaignId:campaign.id,include:toys,method:'tier',tiers:[{from:3,bps:1000},{from:5,bps:2000}]}),
+    offer('Celulares seleccionados','discount',{campaignId:campaign.id,include:{...emptySelection,products:[1,2,7,8,29,30,31].map(i=>id('product-'+i))},value:1200,priority:10}),
+    offer('Último tramo de Navidad','flash',{campaignId:campaign.id,start:christmasWindow.start,end:christmasWindow.end,value:1800,priority:25,unitLimit:25,maxUnits:2,
+      include:{...emptySelection,products:[id('product-4'),id('product-23'),id('product-24')]}}),
+    offer('Energía para llevar','bundle',{campaignId:campaign.id,visibility:'public',method:'price',value:9490,priority:40,stack:true,
+      components:[{variantId:id('variant-20'),quantity:1},{variantId:id('variant-21'),quantity:1}]}),
+    offer('Regalo de bienvenida','coupon',{code:'REGALO15',visibility:'public',campaignId:campaign.id,value:1500,minSpend:9900,perPhone:1,limit:100,stack:true,maxDiscount:25000}),
+    offer('Arma tu pedido','coupon',{code:'CINCO20',visibility:'public',campaignId:campaign.id,include:toys,value:2000,minQty:5,limit:50,stack:true}),
+    offer('Beneficio sin fecha final','coupon',{code:'ZYROSIEMPRE',visibility:'public',value:500,stack:true}),
+    offer('Vencido DEMO','coupon',{code:'VENCIDO26',start:christmasWindow.start-86_400_000,end:christmasWindow.start}),
+    offer('Programación DEMO','coupon',{code:'PROGRAMADO26',start:Date.parse('2026-12-20T08:30:00-05:00'),end:christmasWindow.end}),
+    offer('Canjes agotados DEMO','coupon',{code:'AGOTADO26',limit:1}),
+  ];
+  const commands=[db.prepare('INSERT INTO seasonal_campaigns VALUES (?,?,?,?,?,?,?,?)')
+    .bind(campaign.id,campaign.theme,campaign.status,campaign.start,campaign.end,campaign.revision,JSON.stringify(campaign),now)];
+  for(const rule of rules)commands.push(db.prepare('INSERT INTO commercial_offers VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(rule.id,rule.code||null,rule.kind,rule.campaignId,rule.status,rule.start,rule.end,rule.revision,JSON.stringify(rule),now));
+  const exhausted=rules.at(-1);
+  commands.push(db.prepare(`INSERT INTO order_benefits (order_id,offer_id,revision,amount,units,redeemed_at,snapshot) VALUES (?,?,?,?,?,?,?)`)
+    .bind(id('request-4'),exhausted.id,1,1,1,now,JSON.stringify({title:exhausted.title,code:exhausted.code,demonstration:true})));
+  commands.push(db.prepare('INSERT INTO settings VALUES (?,?)').bind('demo_v3_seed',String(now)));
+  await db.batch(commands);
+  console.log('Marketing V3 listo en DEMO.');
+}
 export async function seedDemo({migrate,bootstrap,protect,reset=false}) {
   if (existsSync(join(local,'services.lock'))) throw new Error('Detén los servicios antes de preparar la base DEMO.');
   checkedDemoPath();
@@ -69,7 +102,7 @@ export async function seedDemo({migrate,bootstrap,protect,reset=false}) {
   try {
     const db = await simulator.getD1Database('DB');
     const completed = await db.prepare("SELECT value FROM settings WHERE key='demo_v2_seed'").first('value');
-    if (completed) {console.log('El catálogo DEMO ya existe.');return;}
+    if (completed) {await seedMarketing(db);console.log('El catálogo DEMO ya existe.');return;}
     const media = await simulator.getR2Bucket('MEDIA');
     const now = Date.now();
     const day = 86_400_000;
@@ -138,6 +171,7 @@ export async function seedDemo({migrate,bootstrap,protect,reset=false}) {
     inserts.push(db.prepare('INSERT INTO settings VALUES(?,?)').bind('demo_tracking',tracking),
       db.prepare('INSERT INTO settings VALUES(?,?)').bind('demo_v2_seed',String(now)));
     await db.batch(inserts);
+    await seedMarketing(db);
     console.log(fixtures.length+' productos DEMO y '+source.length+' referencias visuales preparados.');
   } finally {
     await simulator.dispose();

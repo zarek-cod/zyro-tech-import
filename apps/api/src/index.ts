@@ -9,6 +9,9 @@ import { adminRequests, publicRequests } from './modules/requests/routes';
 import { destination, drain, enqueue, maintenance, mode } from './modules/messaging/services';
 import { webhook } from './modules/messaging/webhooks';
 import { storefrontSettings, studioAdmin } from './modules/settings/routes/studio';
+import { marketingAdmin, publicMarketing } from './modules/promotions/routes/studio';
+import { commerceTime } from './modules/promotions/repositories/commercial';
+import { expireHolds } from './modules/requests/services/reservations';
 
 const app = new Hono<Env>();
 const api = new Hono<Env>();
@@ -37,20 +40,30 @@ api.route('/auth', auth);
 api.route('/catalog', publicCatalog);
 api.route('/requests', publicRequests);
 api.route('/storefront',storefrontSettings);
+api.route('/promotions',publicMarketing);
 api.route('/admin/catalog', adminCatalog);
 api.route('/admin/requests', adminRequests);
 api.route('/webhooks/whatsapp', webhook);
 api.use('/admin/*', session, changed, owner);
+api.route('/admin/marketing',marketingAdmin);
 api.route('/admin/studio',studioAdmin);
 api.get('/admin/overview',async c => {
   const day = 86_400_000;
   const now = Date.now();
+  const commercialNow=await commerceTime(c.env);
   const db = c.env.DB;
   const [totals,recent,series] = await db.batch([
     db.prepare(`SELECT (SELECT count(*) FROM products WHERE published=1) AS published,
        (SELECT count(*) FROM variants WHERE active=1 AND stock BETWEEN 1 AND 2) AS lowStock,
        (SELECT count(*) FROM requests WHERE kind<>'order' AND status NOT IN ('delivered','cancelled')) AS activeRequests,
-       (SELECT count(*) FROM orders o JOIN requests r ON o.id=r.id WHERE r.status<>'cancelled' AND r.created>=?) AS orders`).bind(now-30*day),
+       (SELECT count(*) FROM orders o JOIN requests r ON o.id=r.id WHERE r.status<>'cancelled' AND r.created>=?) AS orders,
+       (SELECT count(*) FROM products p WHERE p.published=1 AND NOT EXISTS (SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.active=1 AND v.stock>0)) AS soldOut,
+       (SELECT count(*) FROM requests WHERE kind='order' AND status NOT IN ('delivered','cancelled')) AS pendingOrders,
+       (SELECT coalesce(sum(o.total),0) FROM orders o JOIN requests r ON o.id=r.id WHERE r.status='delivered') AS fulfilledTotal,
+       (SELECT count(*) FROM requests WHERE kind='repair' AND status NOT IN ('delivered','cancelled')) AS repairs,
+       (SELECT count(*) FROM order_benefits b JOIN commercial_offers o ON b.offer_id=o.id WHERE o.kind='coupon' AND b.released_at IS NULL) AS couponUses,
+       (SELECT count(*) FROM seasonal_campaigns WHERE status='published' AND starts<=? AND ends>?) AS activeCampaigns,
+       (SELECT count(*) FROM seasonal_campaigns WHERE status='published' AND starts<=? AND ends>? AND ends<=?) AS endingCampaigns`).bind(now-30*day,commercialNow,commercialNow,commercialNow,commercialNow,commercialNow+7*day),
     db.prepare(`SELECT id,kind,status,created FROM requests ORDER BY created DESC LIMIT 8`),
     db.prepare(`SELECT date(created/1000,'unixepoch','-5 hours') AS date,count(*) AS count FROM requests
        WHERE created>=? GROUP BY date ORDER BY date`).bind(now-7*day),
@@ -98,5 +111,5 @@ app.onError((error,c) => {
 });
 export default {
   fetch: app.fetch,
-  scheduled(_event: ScheduledController, env: Bindings, ctx: ExecutionContext) { ctx.waitUntil(maintenance(env)); },
+  scheduled(_event: ScheduledController, env: Bindings, ctx: ExecutionContext) { ctx.waitUntil(Promise.all([maintenance(env),expireHolds(env.DB)])); },
 };

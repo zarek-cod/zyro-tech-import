@@ -100,13 +100,15 @@ export async function maintenance(env: Bindings) {
     const removed = await db.prepare('DELETE FROM media WHERE id=? AND product_id IS NULL AND request_id IS NULL').bind(id).run();
     if (removed.meta.changes) await env.MEDIA.delete(id);
   }
-  const oldRequests = (await db.prepare("SELECT id FROM requests WHERE status IN ('delivered','cancelled') AND updated < ? LIMIT 30")
+  const oldRequests = (await db.prepare("SELECT id FROM requests WHERE kind<>'order' AND status IN ('delivered','cancelled') AND updated < ? LIMIT 30")
     .bind(now - 180 * day).all<{id: string}>()).results;
   for (const { id } of oldRequests) {
     const attachments = (await db.prepare('SELECT id FROM media WHERE request_id=?').bind(id).all<{id: string}>()).results;
     if (attachments.length) await env.MEDIA.delete(attachments.map(item => item.id));
     await db.prepare('DELETE FROM requests WHERE id=?').bind(id).run();
   }
+  await db.prepare(`UPDATE requests SET name='',phone='',email='',description='',opted_in=0 WHERE id IN
+    (SELECT id FROM requests WHERE kind='order' AND status IN ('delivered','cancelled') AND name<>'' AND updated<? LIMIT 100)`).bind(now-180*day).run();
   const pending = (await db.prepare("SELECT id FROM requests WHERE status IN ('received','quoted') AND updated < ? ORDER BY updated DESC LIMIT 25")
     .bind(now - 2 * day).all<{id: string}>()).results;
   if (pending.length && mode(env) !== 'disabled') await db.batch(pending.map(({ id }) => enqueue(env, `pending:${id}:${Math.floor(now / (7 * day))}`, 'pending', 'admin', id, id)));
