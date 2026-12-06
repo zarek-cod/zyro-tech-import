@@ -25,7 +25,7 @@ Usa las direcciones `127.0.0.1` de manera consistente. Accede con `administrador
 
 ## Comandos desde la raíz
 
-Levantamiento de V2 con datos de demostración.
+Levantamiento de V3 con datos de demostración.
 
 ```powershell
 npm run stop
