@@ -1,0 +1,26 @@
+{
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "name": "@zyro/storefront",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.9",
+    "@zyro/config": "0.1.0",
+    "@zyro/domain": "0.1.0",
+    "@zyro/ui": "0.1.0",
+    "astro": "^7.4.14",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "~5.8.3"
+  }
+}

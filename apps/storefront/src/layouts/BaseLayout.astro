@@ -1,0 +1,21 @@
+---
+import { brand } from '@zyro/config';
+import '@zyro/config/fonts';
+import '@zyro/config/theme.css';
+import '@zyro/ui/styles.css';
+const {title=brand.name,noIndex=false}=Astro.props;
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null;
+---
+<!doctype html>
+<html lang="es-PE">
+  <head>
+    <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="description" content="Explora celulares, accesorios y servicio técnico en ZYRO TECH IMPORT, Perú."/>
+    <meta property="og:title" content={title}/><meta property="og:image" content={Astro.site?new URL('/brand/social-v2.webp',Astro.site).href:'/brand/social-v2.webp'}/>
+    {noIndex && <meta name="robots" content="noindex"/>}
+    {canonical && <link rel="canonical" href={canonical.href}/>}
+    <link rel="icon" href="/brand/icon-48.png" type="image/png"/><link rel="apple-touch-icon" href="/brand/icon-192.png"/>
+    <link rel="manifest" href="/manifest.webmanifest"/><title>{title}</title>
+  </head>
+  <body><slot/></body>
+</html>

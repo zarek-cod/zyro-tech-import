@@ -1,0 +1,49 @@
+{
+  "name": "zyro-tech-import",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "setup": "node scripts/local.mjs setup",
+    "dev": "node scripts/local.mjs start",
+    "dev:demo": "node scripts/local.mjs demo",
+    "dev:store": "npm run dev -w @zyro/storefront",
+    "dev:admin": "npm run dev -w @zyro/admin",
+    "dev:api": "node scripts/local.mjs api",
+    "dev:lab": "npm run dev -w @zyro/lab",
+    "stop": "node scripts/local.mjs stop",
+    "doctor": "node scripts/local.mjs doctor",
+    "db:migrate": "node scripts/local.mjs migrate",
+    "db:seed": "node scripts/local.mjs migrate",
+    "db:seed:demo": "node scripts/local.mjs seed-demo",
+    "db:reset:demo": "node scripts/local.mjs reset-demo",
+    "db:backup": "node scripts/local.mjs backup",
+    "admin:create": "node scripts/local.mjs create",
+    "admin:reset-password": "node scripts/local.mjs reset",
+    "build": "npm run build --workspaces --if-present",
+    "check": "npm run typecheck",
+    "typecheck": "npm run check --workspaces --if-present",
+    "lint": "eslint .",
+    "preview": "node scripts/local.mjs preview",
+    "assets:sync": "node scripts/sync-assets.mjs",
+    "postinstall": "npm run assets:sync",
+    "test": "node --test tests/*.test.mjs",
+    "test:whatsapp": "node --test tests/whatsapp.test.mjs",
+    "review:prepare": "node scripts/visual-review.mjs --prepare",
+    "review:visual": "node scripts/visual-review.mjs",
+    "test:visual": "playwright test --config=playwright.visual.config.ts",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "eslint": "^10.16.0",
+    "typescript-eslint": "^8.74.0"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@zyro/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/brand.ts",
+    "./fonts": "./src/fonts.ts",
+    "./theme.css": "./src/theme.css"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/space-grotesk": "^5.3.0"
+  }
+}

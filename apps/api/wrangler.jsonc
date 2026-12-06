@@ -1,0 +1,13 @@
+{
+  "name": "zyro-tech-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-06-01",
+  "workers_dev": false,
+  "d1_databases": [{
+    "binding": "DB", "database_name": "zyro-local",
+    "database_id": "8bcf2544-4935-406c-b72e-72461411e301",
+    "migrations_dir": "../../database/migrations"
+  }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "zyro-local-media" }],
+  "vars": { "APP_ENV": "production", "WA_MODE": "disabled" }
+}
